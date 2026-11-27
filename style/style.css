@@ -371,7 +371,7 @@ textarea {
 #settingPannel li {
     display: flex;
     flex-direction: row;
-    justify-content: center;
+    justify-content: flex-start;    /* 左对齐 */
     align-items: center;
     flex-wrap: wrap;
     position: relative;
@@ -395,7 +395,7 @@ textarea {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;    /* 左对齐 */
     width: 100%;
     margin: 0.4em 0;
 }

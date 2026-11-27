@@ -92,8 +92,8 @@
         </div>
 
         <div class="switch-bar" id="actMode">
-            <button class="iconfont icon-pen-l labeled selected" data-tooltip="绘制音符"></button>
-            <button class="labeled" data-tooltip="选择模式"><!-- 要旋转，所以包裹了一层 -->
+            <button class="iconfont icon-pen-l labeled" data-tooltip="绘制音符"></button>
+            <button class="labeled selected" data-tooltip="选择模式"><!-- 要旋转，所以包裹了一层 -->
                 <div class="iconfont icon-select"></div>
             </button>
         </div>
@@ -193,9 +193,10 @@
             </div>
             <button>取消区间</button><button>应用</button>
         </li>
-        <li><label>透明度表示强度&nbsp;<input type="checkbox" checked
-                    onchange="app.MidiAction.alphaIntensity=this.checked"></label></li>
-        <li><label>播放节拍&nbsp;<input type="checkbox" onchange="app.MidiPlayer.switchBeatMode(this.checked)"></label></li>
+        <li><label><input type="checkbox" checked
+                    onchange="app.MidiAction.alphaIntensity=this.checked">&nbsp;透明度表示强度</label></li>
+        <li><label><input type="checkbox" onchange="app.MidiPlayer.switchBeatMode(this.checked)">&nbsp;播放节拍</label></li>
+        <li><label><input type="checkbox" checked onchange="app.clickToSeek=this.checked">&nbsp;点击跳转时间(暂停时)</label></li>
     </ul>
 </div>
 <script>

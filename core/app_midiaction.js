@@ -8,7 +8,7 @@ function _MidiAction(parent) {
     this.clickX = 0;    // 绝对坐标 单位像素
     this.clickYid = 0;  // 离散坐标 单位离散格
 
-    this.mode = 0;      // 0: 笔模式 1: 选择模式
+    this.mode = 1;      // 0: 笔模式 1: 选择模式
     this.frameMode = 0; // 0: 框选 1: 列选 2: 行选
     this.frameXid = -1; // 框选的终点的X序号(Y序号=this.Keyboard.highlight-24) 此变量便于绘制 如果是负数则不绘制
 
@@ -367,6 +367,9 @@ function _MidiAction(parent) {
      * MidiAction所有鼠标操作都由此分配
      */
     this.onclick_L = (e) => {
+        //== step 0: 选择模式下，暂停时点击热力图跳转播放时间（保持暂停） ==//
+        // 命中后直接返回，不再进行音符选中/框选等操作。
+        if (this.mode && parent.seekToClick(e)) return;
         //== step 1: 判断是否点在了音符上 ==//
         _anyAction = false;
         // 为了支持在鼠标操作的时候能滑动，记录绝对位置
@@ -396,7 +399,11 @@ function _MidiAction(parent) {
             } if (n) break; // 只找最上层的
         }
         if (!n) {   // 添加或框选音符 关于lock的处理在函数中
-            if (this.mode) this.selectAction(this.frameMode);
+            if (this.mode) {
+                // 开启“点击跳转时间”时点击用于跳转，不再触发框选；
+                // 关闭该开关则恢复上游行为（框选音符）。
+                if (!parent.clickToSeek) this.selectAction(this.frameMode);
+            }
             else this.addNoteAction();
             return;
         }

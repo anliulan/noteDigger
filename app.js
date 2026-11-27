@@ -98,6 +98,7 @@ function App() {
     });
     this.dt = 50;       // 每次分析的时间间隔 单位毫秒 在this.Analyser.stft this.io.onfile this.io.projFile.import 中更新
     this.time = -1;     // 当前时间 单位：毫秒 在this.AudioPlayer.update中更新
+    this.clickToSeek = true;  // 暂停时点击热力图跳转播放时间（可在“设置”中关闭）
 
     // 以下变量仅在scroll2中更新(特别标记的除外)
     this.scrollX = 0;   // 视野左边和世界左边的距离
@@ -128,6 +129,52 @@ function App() {
         } else {    // 用于双击时间轴立即播放
             this.AudioPlayer.start(t);  // 所有操作都在start中
         }
+    };
+    /**
+     * 计算点击位置对应的时间（毫秒），按频谱网格换算，并限制在音频实际时长内。
+     * @param {MouseEvent} e 鼠标事件
+     * @returns {number|null} 时间（毫秒）；无有效音频时返回null
+     */
+    this.timeOfClick = (e) => {
+        const audio = this.AudioPlayer.audio;
+        if (!audio || audio.readyState != 4) return null;
+        const max = audio.duration * 1000;
+        if (!(max > 0)) return null;
+        // 按频谱网格换算时间（细粒度），再限制在音频实际时长内
+        const xid = Math.floor((e.offsetX + this.scrollX) / this._width);
+        let t = xid * this.dt;
+        if (t < 0) t = 0;
+        else if (t > max) t = max;
+        return t;
+    };
+    /**
+     * 暂停状态下点击热力图（主工作区），把播放进度跳到点击处对应的时间。
+     * 仅在有频谱数据、音频已就绪且处于暂停状态时生效；跳转后保持暂停。
+     * @param {MouseEvent} e 鼠标事件
+     * @returns {boolean} 是否执行了跳转（false表示调用方应继续原有的音符选中/框选逻辑）
+     */
+    this.seekToClick = (e) => {
+        if (!this.clickToSeek) return false;                 // 开关关闭
+        if (!this.Spectrogram._spectrogram) return false;    // 没有频谱数据
+        const audio = this.AudioPlayer.audio;
+        if (!audio || audio.readyState != 4) return false;    // 音频未就绪
+        if (!audio.paused) return false;                     // 仅暂停时跳转
+        const t = this.timeOfClick(e);
+        if (t === null) return false;
+        this.setTime(t, true);    // keep=true 保持暂停
+        return true;
+    };
+    /**
+     * 右键点击热力图，从该处开始播放。
+     * @param {MouseEvent} e 鼠标事件
+     * @returns {boolean} 是否执行了播放
+     */
+    this.playFromClick = (e) => {
+        if (!this.Spectrogram._spectrogram) return false;    // 没有频谱数据
+        const t = this.timeOfClick(e);
+        if (t === null) return false;
+        this.AudioPlayer.start(t);   // 立即从t处播放
+        return true;
     };
     this._mouseY = 0;   // 鼠标当前y坐标
     Object.defineProperty(this, 'mouseY', {
@@ -461,11 +508,27 @@ function App() {
         } else if (e.shiftKey) { // 垂直滚动
             // 只有鼠标滚轮时是有deltaY。所以这里让X方向能移动，做法是交换X和Y
             this.scroll2(this.scrollX + e.deltaY, this.scrollY + e.deltaX);
-        } else {    // 触摸板的滑动也是wheel
+        } else if (this.isMouseWheel(e)) {
+            // 鼠标滚轮：改为横向滚动时间轴（往下滚 = 往后看）
+            this.scroll2(this.scrollX + e.deltaY, this.scrollY);
+        } else {    // 触摸板的滑动也是wheel 保持原有行为
             this.scroll2(this.scrollX + e.deltaX, this.scrollY - e.deltaY);
         }   // 只改状态，但不绘图。绘图交给固定时间刷新完成
         this.trackMouseY(e);
     });
+    /**
+     * 判断滚轮事件是否来自鼠标滚轮（而非触摸板）。
+     * 鼠标滚轮：deltaX为0，deltaY为整数且是100/120的整数倍，或deltaMode不是像素模式。
+     * 触摸板：deltaY通常带小数，或不是上述整数倍；也可能deltaX非0。
+     * @param {WheelEvent} e
+     * @returns {boolean}
+     */
+    this.isMouseWheel = (e) => {
+        if (e.deltaX !== 0) return false;
+        if (e.deltaMode !== 0) return true;     // 行/页模式一定是鼠标滚轮
+        if (!Number.isInteger(e.deltaY)) return false;   // 触摸板通常产生小数
+        return e.deltaY % 100 === 0 || e.deltaY % 120 === 0;
+    };
     this.layerContainer.contextMenu = new ContextMenu([
         {
             name: "撤销", callback: () => {
@@ -515,6 +578,9 @@ function App() {
             else if (e.button == 2 && e.shiftKey) {
                 this.layerContainer.contextMenu.show(e);
                 e.stopPropagation();
+            } else if (e.button == 2) {
+                // 右键：从点击处开始播放
+                this.playFromClick(e);
             } else this.MidiAction.clearSelected();    // 取消音符选中
         } this.Keyboard.mousedown();    // 将发声放到后面，因为onclick_L会改变选中的音轨
     });
